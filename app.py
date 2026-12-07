@@ -3,7 +3,7 @@
 """
 BUS 458: Analytics - From Data to Decisions
 Loan Data Analysis
-Vincent Zou
+Vincent Zou fzou
 """
 
 import streamlit as st
@@ -16,6 +16,7 @@ import sklearn
 # ---------------------------------------------------------
 st.set_page_config(page_title="Loan Advisor", page_icon="🏦", layout="wide")
 
+# Standard, simple model loading
 @st.cache_resource
 def load_model():
     with open("my_model.pkl", "rb") as file:
@@ -23,13 +24,14 @@ def load_model():
 
 model = load_model()
 
-st.title("🏦 Loan Advisor ")
+st.title("🏦 Loan Advisor")
 st.write("BUS 458 Final Loan Data Analysis: Loan approval estimating and lender routing")
 st.divider()
 
 # ---------------------------------------------------------
 # 2. INPUT FORM (4-COLUMN LAYOUT)
 # ---------------------------------------------------------
+# Make the input form with 4 columns
 st.subheader("Applicant Profile")
 
 col1, col2, col3, col4 = st.columns(4)
@@ -79,8 +81,10 @@ input_data = pd.DataFrame({
     "Employment_Sector": [sector]
 })
 
+# One-hot encode categorical variables
 input_data_encoded = pd.get_dummies(input_data, columns=["Reason", "Employment_Status", "Employment_Sector"])
 
+# Align columns to match the exact schema the model saw during training
 model_columns = model.feature_names_in_
 for col in model_columns:
     if col not in input_data_encoded.columns:
@@ -93,14 +97,17 @@ input_data_encoded = input_data_encoded[model_columns]
 # ---------------------------------------------------------
 st.divider()
 
+# Give outliers a warning about less reliable model prediction
 if not (385 <= fico <= 850 and 2000 <= income <= 14005
         and 300 <= housing <= 3300 and 5000 <= loan_amount <= 125000):
     st.warning("Prediction may be less reliable because of inputs outside of range.")
 
+# Payout per approved loan for each lender, and the cutoff chosen in the codebook
 payouts = {"A": 250, "B": 350, "C": 150}
 cutoff = 0.15
 
 if st.button("Find the Best Lender", type="primary", width="stretch"):
+    # Score the same applicant with each lender
     rows = []
     for lender, payout in payouts.items():
         applicant = input_data_encoded.copy()
@@ -113,15 +120,18 @@ if st.button("Find the Best Lender", type="primary", width="stretch"):
                      "Expected Payout ($)": approval_prob * payout})
     results = pd.DataFrame(rows)
 
+    # Recommend the lender with the highest expected payout
     best = results.loc[results["Expected Payout ($)"].idxmax()]
     st.subheader(f"Recommended Lender: {best['Lender']}")
     st.write(f"**Approval Probability at Lender {best['Lender']}:** {best['Approval Probability']*100:.1f}%  |  "
              f"**Expected Payout:** ${best['Expected Payout ($)']:.2f}")
 
+    # Using the 0.15 cutoff
     if best["Approval Probability"] >= cutoff:
         st.success(f"The prediction is: **Likely Approved** 🟢 (probability at or above {cutoff:.0%})")
     else:
         st.error(f"The prediction is: **Likely Rejected** 🔴 (probability below {cutoff:.0%})")
 
+    # Comparison table of all lenders
     st.markdown("##### Comparison Across Lenders")
     st.dataframe(results.round(3), hide_index=True, width="stretch")
